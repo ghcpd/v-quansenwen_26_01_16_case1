@@ -69,20 +69,38 @@ func (c *Controller) worker(stopCh <-chan struct{}) {
 func (c *Controller) reconcile(key string) {
 	svc := c.store.Get(key)
 	if svc == nil {
+		// Object no longer exists - clean up endpoints
 		c.mu.Lock()
 		delete(c.endpoints, key)
 		c.mu.Unlock()
 		return
 	}
 
-	endpoints := computeEndpoints(svc)
+	// Validate service has required fields
+	selector := getSelectorSafely(svc)
+	if selector == nil {
+		// Partial object (nil Spec or Selector) - treat as deletion/cleanup
+		c.mu.Lock()
+		delete(c.endpoints, key)
+		c.mu.Unlock()
+		return
+	}
+
+	endpoints := computeEndpoints(selector)
 	c.mu.Lock()
 	c.endpoints[key] = endpoints
 	c.mu.Unlock()
 }
 
-func computeEndpoints(svc *api.Service) []string {
-	selector := svc.Spec.Selector
+// getSelectorSafely extracts selector from service, returning nil if Spec or Selector is nil
+func getSelectorSafely(svc *api.Service) map[string]string {
+	if svc == nil || svc.Spec == nil {
+		return nil
+	}
+	return svc.Spec.Selector
+}
+
+func computeEndpoints(selector map[string]string) []string {
 	endpoints := make([]string, 0, len(selector))
 	for k, v := range selector {
 		endpoints = append(endpoints, fmt.Sprintf("%s=%s", k, v))

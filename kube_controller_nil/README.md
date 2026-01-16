@@ -8,6 +8,7 @@ This project is a minimal, runnable example of a controller-style loop that watc
 - Keys are added to a work queue
 - Worker goroutines call reconcile on each key
 - Reconcile reads from a cache/store and updates desired endpoints
+- Controller handles partial/incomplete objects safely (nil Spec, nil Selector, missing objects)
 
 ## Run
 
