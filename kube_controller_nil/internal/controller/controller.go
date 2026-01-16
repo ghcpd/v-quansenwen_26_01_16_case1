@@ -82,10 +82,24 @@ func (c *Controller) reconcile(key string) {
 }
 
 func computeEndpoints(svc *api.Service) []string {
-	selector := svc.Spec.Selector
+	selector := getSelectorSafely(svc)
+	if selector == nil {
+		return nil
+	}
 	endpoints := make([]string, 0, len(selector))
 	for k, v := range selector {
 		endpoints = append(endpoints, fmt.Sprintf("%s=%s", k, v))
 	}
 	return endpoints
+}
+
+// getSelectorSafely returns the selector map if svc, svc.Spec, and svc.Spec.Selector are non-nil.
+func getSelectorSafely(svc *api.Service) map[string]string {
+	if svc == nil {
+		return nil
+	}
+	if svc.Spec == nil {
+		return nil
+	}
+	return svc.Spec.Selector
 }
