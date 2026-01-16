@@ -43,5 +43,8 @@ func main() {
 	st.Put(key, &api.Service{Metadata: svc.Metadata, Spec: nil})
 	c.Enqueue(key)
 
+	time.Sleep(100 * time.Millisecond)
+	fmt.Printf("endpoints after nil Spec for %s: %v\n", key, c.GetEndpoints(key))
+
 	select {}
 }
