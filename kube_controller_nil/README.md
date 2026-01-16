@@ -8,6 +8,7 @@ This project is a minimal, runnable example of a controller-style loop that watc
 - Keys are added to a work queue
 - Worker goroutines call reconcile on each key
 - Reconcile reads from a cache/store and updates desired endpoints
+- Reconcile is defensive: missing objects or partially populated fields (`Spec`, `Selector`, `Labels`) are handled safely (cleanup or empty endpoints, no panics)
 
 ## Run
 

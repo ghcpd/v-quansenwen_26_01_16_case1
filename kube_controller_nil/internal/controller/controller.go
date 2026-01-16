@@ -2,6 +2,8 @@ package controller
 
 import (
 	"fmt"
+	"log"
+	"sort"
 	"sync"
 
 	"kube_controller_nil/internal/api"
@@ -68,24 +70,46 @@ func (c *Controller) worker(stopCh <-chan struct{}) {
 
 func (c *Controller) reconcile(key string) {
 	svc := c.store.Get(key)
-	if svc == nil {
-		c.mu.Lock()
-		delete(c.endpoints, key)
-		c.mu.Unlock()
-		return
+
+	endpoints, ok, err := computeEndpointsSafe(svc)
+	if err != nil {
+		log.Printf("reconcile: key=%q: %v", key, err)
 	}
 
-	endpoints := computeEndpoints(svc)
 	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if !ok {
+		delete(c.endpoints, key)
+		return
+	}
 	c.endpoints[key] = endpoints
-	c.mu.Unlock()
 }
 
-func computeEndpoints(svc *api.Service) []string {
-	selector := svc.Spec.Selector
+// computeEndpointsSafe builds endpoint strings defensively.
+// Returns ok=false to signal cleanup/delete.
+func computeEndpointsSafe(svc *api.Service) ([]string, bool, error) {
+	if svc == nil {
+		return nil, false, nil
+	}
+
+	spec := svc.Spec
+	if spec == nil {
+		return nil, false, fmt.Errorf("spec is nil")
+	}
+
+	selector := spec.Selector
+	if selector == nil {
+		// A nil selector is a valid state (no endpoints).
+		return []string{}, true, nil
+	}
+
 	endpoints := make([]string, 0, len(selector))
 	for k, v := range selector {
 		endpoints = append(endpoints, fmt.Sprintf("%s=%s", k, v))
 	}
-	return endpoints
+
+	// Ensure deterministic ordering for tests/logging.
+	sort.Strings(endpoints)
+	return endpoints, true, nil
 }
