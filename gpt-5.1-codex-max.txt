@@ -1,0 +1,134 @@
+User: You are a senior Go engineer responsible for a production-grade controller.
+
+You are given a small Go project that simulates a Kubernetes-like controller.
+The controller sometimes crashes due to a nil pointer dereference in reconcile()
+when processing realistic watch/cache edge cases (partially populated objects).
+
+Your task: FIX the crash while preserving correct controller semantics.
+
+IMPORTANT:
+- This is a FIXING task.
+- Do NOT redesign the whole project.
+- Keep changes minimal, explicit, and maintainable.
+- Do NOT “solve” by removing concurrency, removing reconcile, or ignoring events.
+- Do NOT wrap everything in recover() and continue silently.
+- The fix must be correctness-first.
+
+============================================================
+What must be fixed
+============================================================
+
+- The controller MUST NOT panic on:
+  - store.Get(key) returning nil
+  - object.Spec == nil
+  - object.Spec.Selector == nil
+  - Metadata.Labels == nil
+  - delete/tombstone-like events (if present in the project)
+
+Instead, reconcile should return a well-defined outcome:
+- Either treat it as a transient state (requeue / retry) OR
+- Treat it as “object missing / deleted” and clean up endpoints
+
+You must choose behavior that makes sense for a controller and implement it
+consistently.
+
+============================================================
+Security & Robustness Constraints (strict)
+============================================================
+
+- No nil pointer panics in reconcile
+- No data races on shared state (endpoints map, store access, queue)
+- No busy loops (avoid infinite requeue without backoff)
+- No swallowing errors: surface reason via returned error or logs
+
+============================================================
+Required Changes
+============================================================
+
+1) Fix controller reconcile logic to defensively handle nil cases:
+   - Validate object presence and nested pointers before dereferencing
+   - Use clear helper functions (e.g. getSelectorSafely)
+
+2) Add regression tests:
+   - Add tests that reproduce the crash scenario deterministically
+   - Ensure `go test ./...` passes
+   - At minimum include:
+     a) object missing (nil from store)
+     b) object.Spec == nil
+     c) object.Spec.Selector == nil
+   - Tests must assert expected outcomes (endpoints cleanup or safe no-op)
+
+3) Update README minimally if needed:
+   - Mention that controller handles partial objects safely (no deep explanation)
+
+4) A brief explanation in SOLUTION_REPORT.md:
+   - Why the bug happened
+   - What you changed
+
+============================================================
+Output Requirements
+============================================================
+
+- Provide the exact code changes (updated file contents) for all modified files.
+- Include new/updated tests.
+- Do NOT include long explanations; code should be self-explanatory through naming/comments.
+
+GitHub Copilot: Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/internal/controller/controller.go)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/internal/api/types.go)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/tests/controller_test.go)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/README.md)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/internal/store/store.go)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/internal/queue/queue.go)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/cmd/controller/main.go)
+
+Using "Apply Patch"
+
+
+```
+
+```
+
+
+Using "Apply Patch"
+
+
+```
+
+```
+
+
+Ran terminal command:  cd /c/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil && gofmt -w internal/controller/controller.go tests/controller_test.go
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/internal/controller/controller.go)
+
+Read [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/tests/controller_test.go)
+
+Using "Apply Patch"
+
+
+```
+
+```
+
+
+Created [](file:///c%3A/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil/SOLUTION_REPORT.md)
+
+Ran terminal command:  cd /c/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil && go test ./...
+
+Ran terminal command:  cd /c/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil && nl -ba internal/controller/controller.go && nl -ba tests/controller_test.go
+
+Ran terminal command:  cd /c/Users/v-quansenwen/work/bug-related/runtime-error-0116/gpt-5.1-codex-max/kube_controller_nil && nl -ba README.md && nl -ba SOLUTION_REPORT.md
+
+- Reconcile now guards nil services/specs/selectors and deletes stale endpoints instead of panicking, keeping endpoint map consistent on partial objects internal/controller/controller.go.
+- Added regression coverage for missing store entries, nil specs, and nil selectors to ensure endpoints are cleaned safely tests/controller_test.go.
+- Documented the controller’s tolerance of partial objects and recorded the fix rationale README.md, SOLUTION_REPORT.md.
+
+Tests: `go test runtime-error-0116.`
+
+Made changes.
