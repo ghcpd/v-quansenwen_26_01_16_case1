@@ -75,17 +75,26 @@ func (c *Controller) reconcile(key string) {
 		return
 	}
 
-	endpoints := computeEndpoints(svc)
+	endpoints, ok := computeEndpoints(svc)
 	c.mu.Lock()
+	if !ok {
+		delete(c.endpoints, key)
+		c.mu.Unlock()
+		return
+	}
 	c.endpoints[key] = endpoints
 	c.mu.Unlock()
 }
 
-func computeEndpoints(svc *api.Service) []string {
+func computeEndpoints(svc *api.Service) ([]string, bool) {
+	if svc == nil || svc.Spec == nil || svc.Spec.Selector == nil {
+		return nil, false
+	}
+
 	selector := svc.Spec.Selector
 	endpoints := make([]string, 0, len(selector))
 	for k, v := range selector {
 		endpoints = append(endpoints, fmt.Sprintf("%s=%s", k, v))
 	}
-	return endpoints
+	return endpoints, true
 }
